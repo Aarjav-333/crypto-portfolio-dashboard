@@ -23,6 +23,8 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [, forceTick] = useState(0);
   const seenTriggered = useRef<Set<number> | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
 
   // Re-render every second so the "updated Xs ago" label stays fresh.
   useEffect(() => {
@@ -36,10 +38,11 @@ export default function App() {
     const list = alerts.data.alerts;
     const triggered = list.filter((a) => a.status === 'triggered');
     if (seenTriggered.current) {
-      const fresh = triggered.find((a) => !seenTriggered.current!.has(a.id));
-      if (fresh) {
-        setToast(`🔔 ${fresh.symbol} is ${fresh.direction} $${fresh.targetPrice.toLocaleString()}!`);
-        setTimeout(() => setToast(null), 6000);
+      const fresh = triggered.filter((a) => !seenTriggered.current!.has(a.id));
+      if (fresh.length) {
+        setToast(`🔔 ${fresh.map((a) => `${a.symbol} is ${a.direction} $${a.targetPrice.toLocaleString()}`).join(' · ')}!`);
+        if (toastTimer.current) clearTimeout(toastTimer.current); // an older timer must not cut a newer toast short
+        toastTimer.current = setTimeout(() => setToast(null), 6000);
       }
     }
     seenTriggered.current = new Set(triggered.map((a) => a.id));

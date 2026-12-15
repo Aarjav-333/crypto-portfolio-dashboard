@@ -29,6 +29,9 @@ export function PortfolioGrid({ portfolio, onRebalance, onSelectCoin }: Props) {
           <span className="label">Cost basis</span>
           <span className="value">{formatMoney(totals.costBasisUsd)}</span>
           <span className="muted">{totals.assetCount} assets</span>
+          {totals.unpricedSymbols?.length > 0 && (
+            <span className="muted small">Excludes {totals.unpricedSymbols.join(', ')} (no live price yet)</span>
+          )}
         </div>
         <div className="summary__item">
           <span className="label">Best / worst</span>
@@ -52,7 +55,7 @@ export function PortfolioGrid({ portfolio, onRebalance, onSelectCoin }: Props) {
               {p.image && <img src={p.image} alt="" width={28} height={28} />}
               <div>
                 <h3>{p.name}</h3>
-                <span className="muted">{p.symbol} · {formatUsd(p.priceUsd)}</span>
+                <span className="muted">{p.symbol} · {p.priced ? formatUsd(p.priceUsd) : '–'}</span>
               </div>
               {p.priced ? (
                 <span className={`badge badge--lg ${tone(p.pnlPct)}`}>{p.pnlPct > 0 ? '▲' : p.pnlPct < 0 ? '▼' : ''} {formatPct(p.pnlPct)}</span>
@@ -63,14 +66,14 @@ export function PortfolioGrid({ portfolio, onRebalance, onSelectCoin }: Props) {
             <div className="asset-card__value">{p.priced ? formatMoney(p.valueUsd) : '–'}</div>
             <dl>
               <div><dt>Holdings</dt><dd>{formatQty(p.quantity)} {p.symbol}</dd></div>
-              <div><dt>P&amp;L</dt><dd className={tone(p.pnlUsd)}>{formatMoney(p.pnlUsd)}</dd></div>
+              <div><dt>P&amp;L</dt><dd className={tone(p.pnlUsd)}>{p.priced ? formatMoney(p.pnlUsd) : '–'}</dd></div>
               <div><dt>Avg cost</dt><dd>{formatUsd(p.avgBuyPrice)}</dd></div>
-              <div><dt>24h</dt><dd className={tone(p.change24hPct)}>{formatPct(p.change24hPct)}</dd></div>
+              <div><dt>24h</dt><dd className={tone(p.change24hPct)}>{p.priced ? formatPct(p.change24hPct) : '–'}</dd></div>
             </dl>
             <div className="alloc-bar" title={`${p.allocationPct}% of portfolio`}>
               <span style={{ width: `${p.allocationPct}%` }} />
             </div>
-            <span className="muted small">{p.allocationPct}% of portfolio</span>
+            <span className="muted small">{p.priced ? `${p.allocationPct}% of portfolio` : 'not in totals'}</span>
           </article>
         ))}
       </div>

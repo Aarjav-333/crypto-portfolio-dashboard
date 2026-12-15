@@ -49,6 +49,7 @@ export interface Portfolio {
     dayChangeUsd: number;
     dayChangePct: number;
     assetCount: number;
+    unpricedSymbols: string[];
     bestPerformer: { symbol: string; pnlPct: number } | null;
     worstPerformer: { symbol: string; pnlPct: number } | null;
   };

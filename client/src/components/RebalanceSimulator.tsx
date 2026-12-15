@@ -39,6 +39,9 @@ export function RebalanceSimulator({ onClose }: Props) {
     ])));
   };
 
+  // Blank or non-numeric inputs must not silently become 0 (e.g. a 0% target that sells everything).
+  const blankField = [...Object.values(targets), tolerance, fee].some((v) => String(v).trim() === '' || !Number.isFinite(Number(v)));
+
   const buildRequest = (save = false) => ({
     targets: Object.entries(targets).map(([assetId, v]) => ({ assetId, targetPct: Number(v) })),
     toleranceBandPct: Number(tolerance),
@@ -49,6 +52,11 @@ export function RebalanceSimulator({ onClose }: Props) {
   // Debounced live simulation: the server is the single source of truth for validation + maths.
   useEffect(() => {
     if (!Object.keys(targets).length) return;
+    if (blankField) {
+      setResult(null);
+      setError('Fill in every target, tolerance and fee value');
+      return;
+    }
     let stale = false; // set when targets change again: an older response must not overwrite a newer one
     const id = setTimeout(() => {
       api.simulateRebalance(buildRequest())
@@ -63,15 +71,19 @@ export function RebalanceSimulator({ onClose }: Props) {
   }, [targets, tolerance, fee]);
 
   const save = async () => {
+    if (blankField) return;
+    setError(null);
     try {
       const r = await api.simulateRebalance(buildRequest(true));
       setResult(r);
-      setPresets(await api.rebalanceTargets()); // refresh the "Saved targets" preset with what was just saved
       setSavedMsg('Targets saved to your profile ✓');
       setTimeout(() => setSavedMsg(null), 2500);
     } catch (e) {
       setError((e as Error).message);
+      return;
     }
+    // The save succeeded; a failed preset refresh only means the "Saved targets" button is out of date.
+    api.rebalanceTargets().then(setPresets).catch(() => undefined);
   };
 
   const rowFor = (assetId: string) => result?.rows.find((r) => r.assetId === assetId);
@@ -154,7 +166,7 @@ export function RebalanceSimulator({ onClose }: Props) {
         <footer className="modal__footer">
           {savedMsg && <span className="up">{savedMsg}</span>}
           <button className="btn" onClick={onClose}>Close</button>
-          <button className="btn btn--primary" onClick={save} disabled={!!error}>Save targets</button>
+          <button className="btn btn--primary" onClick={save} disabled={blankField}>Save targets</button>
         </footer>
       </div>
     </div>

@@ -5,6 +5,9 @@ moves, values your holdings from PostgreSQL against a real-time CoinGecko feed, 
 historical benchmarks, simulates portfolio rebalancing, and adds a chat assistant that can answer questions **and take
 actions** (price alerts, trade logging).
 
+![Dashboard: live ticker, candlestick chart, chat assistant](docs/dashboard.jpg)
+![Performance vs. benchmarks and portfolio cards](docs/benchmark.jpg)
+
 > **Design rule from the brief:** all business logic, calculations and validation run on the **server**. The React
 > client only renders what the API returns and collects user input.
 

@@ -48,6 +48,10 @@ export const coingecko = {
     cgFetch<Array<[number, number, number, number, number]>>(`/coins/${coinId}/ohlc`, { vs_currency: 'usd', days: String(days) }),
 
   /** Price ticks: days=1 → ~5-minute granularity. */
-  getMarketChart: (coinId: string, days: number) =>
-    cgFetch<{ prices: Array<[number, number]> }>(`/coins/${coinId}/market_chart`, { vs_currency: 'usd', days: String(days) }),
+  getMarketChart: (coinId: string, days: number, interval?: 'daily') =>
+    cgFetch<{ prices: Array<[number, number]> }>(`/coins/${coinId}/market_chart`, {
+      vs_currency: 'usd',
+      days: String(days),
+      ...(interval ? { interval } : {}),
+    }),
 };

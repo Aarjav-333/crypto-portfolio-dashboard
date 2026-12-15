@@ -114,6 +114,8 @@ export async function getCandles(coinIdOrSymbol: string, interval: ChartInterval
     symbol: coin.symbol,
     interval,
     source: entry.source,
+    /** Decimal places for axis labels (sub-dollar coins need more precision). */
+    precision: dp,
     candles: candles.map((c) => ({ time: Math.floor(c.time), open: round(c.open, dp), high: round(c.high, dp), low: round(c.low, dp), close: round(c.close, dp) })),
     stats: first && last
       ? {

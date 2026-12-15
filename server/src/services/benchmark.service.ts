@@ -91,7 +91,7 @@ export async function getBenchmark(userId: number, days: number) {
  * few seconds, so the first benchmark request is served from cache without tripping CoinGecko's
  * free-tier rate limit.
  */
-export async function warmBenchmarkCache(userId: number, days = 30, spacingMs = 8_000): Promise<void> {
+export async function warmBenchmarkCache(userId: number, days = 30, spacingMs = 15_000): Promise<void> {
   const holdings = await holdingsRepo.findByUser(userId);
   const ids = [...new Set([...BENCHMARKS.map((b) => b.id), ...holdings.map((h) => h.assetId)])];
   for (const id of ids) {

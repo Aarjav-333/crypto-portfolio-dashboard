@@ -54,18 +54,32 @@ client/src
 
 | Time | Milestone | Status |
 |------|-----------|--------|
-| 21:07 | Problem analysed, plan + tracker created | ✅ |
-| | Repo initialised and pushed to GitHub | ⏳ |
-| | Backend scaffold + PostgreSQL schema/seed | ⏳ |
-| | Price Aggregation Service (60 s poller) | ⏳ |
-| | Portfolio Valuation Engine + API | ⏳ |
-| | Chart OHLC service (1H/24H/1W/1M) | ⏳ |
-| | Rebalance Simulator (backend) | ⏳ |
-| | Chat assistant + NL price alerts (backend) | ⏳ |
-| | Frontend: ticker, chart, portfolio cards | ⏳ |
-| | Frontend: rebalance simulator UI | ⏳ |
-| | Frontend: chat assistant + alerts | ⏳ |
-| | README, final polish, final push | ⏳ |
+| 21:07 | Problem analysed, plan + tracker created, public repo created and pushed | ✅ |
+| 21:12 | Backend scaffold: Express + TS, PostgreSQL schema/seed, pg-mem fallback, docker-compose | ✅ |
+| 21:13 | Price Aggregation Service (60 s CoinGecko poller, snapshots → Postgres) + OHLC chart service | ✅ |
+| 21:14 | Portfolio Valuation Engine + trade recording (weighted avg cost) | ✅ |
+| 21:14 | Rebalance Simulator backend (validation, drift, tolerance band, fees, post-trade state) | ✅ |
+| 21:15 | Chat assistant + NL price alerts / trades (rule engine, optional Claude) | ✅ |
+| 21:15 | Verified against real PostgreSQL (Docker) + live CoinGecko data | ✅ |
+| 21:19 | Frontend: ticker ribbon, candlestick chart (1H/24H/1W/1M), portfolio cards | ✅ |
+| 21:19 | Frontend: rebalance simulator modal (yellow BUY/SELL rows), chat assistant, alerts panel + toast | ✅ |
+| 21:21 | Browser-tested end to end; fixed chart wheel capture and layout overflow | ✅ |
+| 21:23 | Historical benchmark (portfolio vs BTC/ETH, alpha, drawdown) + vitest unit tests (8 passing) | ✅ |
+| 21:25 | README (architecture, algorithms, API, setup) + tracker update | ✅ |
+
+### Requirement checklist
+
+- [x] F1 Market Watchlist ticker ribbon with green/red indicators
+- [x] F2 Candlestick chart with 1H / 24H / 1W / 1M toggles per coin
+- [x] F3 Responsive portfolio cards (name, holdings, USD value, gain/loss badge)
+- [x] B1 Price Aggregation Service polling CoinGecko every 60 s
+- [x] B2 Portfolio Valuation Engine (PostgreSQL quantities × live prices)
+- [x] V1 Rebalance Simulator: targets, server-side diff, BUY/SELL highlighted yellow, simulated outcome
+- [x] Mission: performance vs historical benchmarks
+- [x] X1 AI Portfolio Assistant (chatbot insights grounded in live data)
+- [x] X2 Conversational actions: NL price alerts (evaluated every poll) + NL trade logging
+- [x] All business logic/validation server-side; frontend presentation only
+- [x] Incremental commits pushed to a public GitHub repo
 
 ## 4. Decisions & Trade-offs
 

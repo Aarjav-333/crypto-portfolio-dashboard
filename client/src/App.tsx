@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api/client';
 import { AlertsPanel } from './components/AlertsPanel';
+import { BenchmarkCard } from './components/BenchmarkCard';
 import { CandleChart } from './components/CandleChart';
 import { ChatAssistant } from './components/ChatAssistant';
 import { PortfolioGrid } from './components/PortfolioGrid';
@@ -78,6 +79,7 @@ export default function App() {
             <CandleChart coins={quotes} coinId={coinId} onCoinChange={setCoinId} />
           </div>
           <PortfolioGrid portfolio={portfolio.data} onRebalance={() => setShowRebalance(true)} onSelectCoin={selectCoin} />
+          <BenchmarkCard />
         </div>
         <aside className="layout__side">
           <ChatAssistant

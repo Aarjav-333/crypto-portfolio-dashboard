@@ -137,6 +137,16 @@ export interface ChatResponse {
   suggestions: string[];
 }
 
+export interface Benchmark {
+  days: number;
+  points: Array<{ date: string; portfolio: number; btc: number; eth: number; portfolioValueUsd: number }>;
+  returns: { portfolioPct: number; btcPct: number; ethPct: number };
+  alphaVsBtcPct: number;
+  alphaVsEthPct: number;
+  maxDrawdownPct: { portfolio: number; btc: number; eth: number };
+  methodology: string;
+}
+
 export class ApiError extends Error {
   constructor(message: string, public status: number, public details?: unknown) {
     super(message);
@@ -160,6 +170,7 @@ export const api = {
   tickers: () => request<{ quotes: MarketQuote[]; status: PricingStatus }>('/market/tickers'),
   candles: (coinId: string, interval: ChartInterval) => request<CandleResponse>(`/market/${coinId}/candles?interval=${interval}`),
   portfolio: () => request<Portfolio>('/portfolio'),
+  benchmark: (days: number) => request<Benchmark>(`/portfolio/benchmark?days=${days}`),
   rebalanceTargets: () => request<TargetPresets>('/rebalance/targets'),
   simulateRebalance: (body: { targets: Array<{ assetId: string; targetPct: number }>; toleranceBandPct?: number; feePct?: number; save?: boolean }) =>
     post<RebalanceResult>('/rebalance/simulate', body),

@@ -68,6 +68,7 @@ client/src
 | 21:25 | README (architecture, algorithms, API, setup) + tracker update | ✅ |
 | 21:27 | Hardening: CoinGecko 429 cool-down with request priority, 6 h history cache, warm-up retries | ✅ |
 | 21:31 | Final browser verification (benchmark, alerts toast, rebalance) + README screenshots | ✅ |
+| 21:48 | Code review of `server/src`: fixed all 12 findings (chat parsing, transactions/row locks, alert status guard, simulated-price safety, CORS, env validation, pool errors); verified on PostgreSQL and pg-mem | ✅ |
 
 ### Requirement checklist
 

@@ -30,6 +30,9 @@ export function CandleChart({ coins, coinId, onCoinChange }: Props) {
       rightPriceScale: { borderColor: 'rgba(255,255,255,0.08)' },
       timeScale: { borderColor: 'rgba(255,255,255,0.08)', timeVisible: true, secondsVisible: false },
       crosshair: { mode: 1 },
+      // Let the mouse wheel scroll the page; drag to pan, pinch/axis-drag to zoom.
+      handleScroll: { mouseWheel: false, pressedMouseMove: true },
+      handleScale: { mouseWheel: false, axisPressedMouseMove: true, pinch: true },
     });
     seriesRef.current = chart.addCandlestickSeries({
       upColor: '#16c784', downColor: '#ea3943', borderVisible: false, wickUpColor: '#16c784', wickDownColor: '#ea3943',

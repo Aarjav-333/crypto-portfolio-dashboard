@@ -49,12 +49,16 @@ export function RebalanceSimulator({ onClose }: Props) {
   // Debounced live simulation: the server is the single source of truth for validation + maths.
   useEffect(() => {
     if (!Object.keys(targets).length) return;
+    let stale = false; // set when targets change again: an older response must not overwrite a newer one
     const id = setTimeout(() => {
       api.simulateRebalance(buildRequest())
-        .then((r) => { setResult(r); setError(null); })
-        .catch((e) => setError(e.message));
+        .then((r) => { if (!stale) { setResult(r); setError(null); } })
+        .catch((e) => { if (!stale) { setResult(null); setError(e.message); } }); // don't show trades for rejected targets
     }, 300);
-    return () => clearTimeout(id);
+    return () => {
+      stale = true;
+      clearTimeout(id);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targets, tolerance, fee]);
 
@@ -62,6 +66,7 @@ export function RebalanceSimulator({ onClose }: Props) {
     try {
       const r = await api.simulateRebalance(buildRequest(true));
       setResult(r);
+      setPresets(await api.rebalanceTargets()); // refresh the "Saved targets" preset with what was just saved
       setSavedMsg('Targets saved to your profile ✓');
       setTimeout(() => setSavedMsg(null), 2500);
     } catch (e) {

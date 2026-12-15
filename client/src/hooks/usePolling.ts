@@ -7,16 +7,21 @@ export function usePolling<T>(fetcher: () => Promise<T>, intervalMs: number, dep
   const [loading, setLoading] = useState(true);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
+  const latestRequest = useRef(0);
 
   const refresh = useCallback(async () => {
+    // A slow poll must not overwrite a newer manual refresh: only the latest request updates state.
+    const requestId = ++latestRequest.current;
     try {
       const result = await fetcherRef.current();
-      setData(result);
-      setError(null);
+      if (requestId === latestRequest.current) {
+        setData(result);
+        setError(null);
+      }
     } catch (err) {
-      setError((err as Error).message);
+      if (requestId === latestRequest.current) setError((err as Error).message);
     } finally {
-      setLoading(false);
+      if (requestId === latestRequest.current) setLoading(false);
     }
   }, []);
 

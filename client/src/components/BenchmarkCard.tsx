@@ -11,7 +11,12 @@ const SERIES = [
 ] as const;
 
 /** Historical benchmark: the server replays current holdings vs. holding BTC or ETH. */
-export function BenchmarkCard() {
+interface Props {
+  /** Bumped by the parent when holdings change (e.g. a trade logged in chat), so the replay is refetched. */
+  refreshKey: number;
+}
+
+export function BenchmarkCard({ refreshKey }: Props) {
   const [days, setDays] = useState<(typeof WINDOWS)[number]>(30);
   const [data, setData] = useState<Benchmark | null>(null);
   const [status, setStatus] = useState<string | null>('Loading history…');
@@ -59,12 +64,14 @@ export function BenchmarkCard() {
       }
     };
     setStatus('Loading history…');
+    setData(null);
+    SERIES.forEach((s) => seriesRef.current[s.key]?.setData([]));
     void load();
     return () => {
       cancelled = true;
       window.clearTimeout(retry);
     };
-  }, [days]);
+  }, [days, refreshKey]);
 
   return (
     <section className="card benchmark">

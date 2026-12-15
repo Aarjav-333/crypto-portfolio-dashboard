@@ -43,6 +43,10 @@ export function CandleChart({ coins, coinId, onCoinChange }: Props) {
 
   useEffect(() => {
     let cancelled = false;
+    let firstLoad = true;
+    // New coin/interval: drop the previous series so it can never be shown under the new name.
+    setData(null);
+    seriesRef.current?.setData([]);
     const load = async () => {
       setLoading(true);
       try {
@@ -52,7 +56,8 @@ export function CandleChart({ coins, coinId, onCoinChange }: Props) {
         setError(null);
         seriesRef.current?.applyOptions({ priceFormat: { type: 'price', precision: res.precision, minMove: 1 / 10 ** res.precision } });
         seriesRef.current?.setData(res.candles.map((c) => ({ ...c, time: c.time as UTCTimestamp })));
-        chartRef.current?.timeScale().fitContent();
+        if (firstLoad) chartRef.current?.timeScale().fitContent(); // background refreshes keep the user's zoom/pan
+        firstLoad = false;
       } catch (err) {
         if (!cancelled) setError((err as Error).message);
       } finally {

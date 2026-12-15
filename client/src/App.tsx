@@ -19,6 +19,7 @@ export default function App() {
   const alerts = usePolling(api.alerts, UI_REFRESH_MS);
   const [coinId, setCoinId] = useState('bitcoin');
   const [showRebalance, setShowRebalance] = useState(false);
+  const [holdingsVersion, setHoldingsVersion] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [, forceTick] = useState(0);
   const seenTriggered = useRef<Set<number> | null>(null);
@@ -80,13 +81,16 @@ export default function App() {
             <CandleChart coins={quotes} coinId={coinId} onCoinChange={setCoinId} />
           </div>
           <PortfolioGrid portfolio={portfolio.data} onRebalance={() => setShowRebalance(true)} onSelectCoin={selectCoin} />
-          <BenchmarkCard />
+          <BenchmarkCard refreshKey={holdingsVersion} />
         </div>
         <aside className="layout__side">
           <ChatAssistant
             onAction={(type) => {
               if (type === 'alert_created') void alerts.refresh();
-              if (type === 'trade_recorded') void portfolio.refresh();
+              if (type === 'trade_recorded') {
+                void portfolio.refresh();
+                setHoldingsVersion((v) => v + 1);
+              }
             }}
           />
           <AlertsPanel alerts={alerts.data?.alerts ?? []} coins={quotes} onChange={() => void alerts.refresh()} />

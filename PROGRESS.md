@@ -66,6 +66,8 @@ client/src
 | 21:21 | Browser-tested end to end; fixed chart wheel capture and layout overflow | ✅ |
 | 21:23 | Historical benchmark (portfolio vs BTC/ETH, alpha, drawdown) + vitest unit tests (8 passing) | ✅ |
 | 21:25 | README (architecture, algorithms, API, setup) + tracker update | ✅ |
+| 21:27 | Hardening: CoinGecko 429 cool-down with request priority, 6 h history cache, warm-up retries | ✅ |
+| 21:31 | Final browser verification (benchmark, alerts toast, rebalance) + README screenshots | ✅ |
 
 ### Requirement checklist
 
@@ -87,3 +89,8 @@ client/src
   every 60 s for all tracked coins, plus cached chart requests. The frontend never calls CoinGecko.
 - If CoinGecko fails (429/network), the last good prices are served and the response is flagged `stale`.
 - Single demo user (`user_id = 1`) seeded with holdings; the schema is multi-user ready.
+- CoinGecko's keyless public tier allows only a few calls per minute. After a 429 the backend enters a cool-down in
+  which only the 60 s price poll may call out; charts and history serve cache. A free demo key (`COINGECKO_API_KEY`)
+  removes most of the pressure.
+- State-changing chat commands (alerts, trades) always go through the deterministic parser, never an LLM, so the
+  actions are predictable; the optional Claude layer only rewords answers to questions.

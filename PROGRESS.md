@@ -72,6 +72,7 @@ client/src
 | 21:53 | Code review of `client/src`: fixed all 7 findings (stale-response races, stale results after errors, chart zoom reset on poll, preset/benchmark refresh after save/trade) | ✅ |
 | 22:01 | Second `server/src` review: fixed all 10 findings (dollar-amount/'for'/decimal parsing, per-quote simulated flag, no stale snapshots, 400/413 for bad bodies, pg-mem serialised transactions, warm-up crash, unpriced holdings) | ✅ |
 | 22:09 | Second `client/src` review: fixed all 4 findings (blank inputs no longer sent as 0, Save retryable after an error, toast timers/multiple alerts, unpriced holdings shown as '–' with a net-worth note) | ✅ |
+| 22:11 | Added SVG favicon (pulse line, matches dark theme) + theme-color | ✅ |
 
 ### Requirement checklist
 

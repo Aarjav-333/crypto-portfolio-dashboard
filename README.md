@@ -176,7 +176,8 @@ in-memory PostgreSQL engine that runs the same schema and SQL, so the app still 
 | `PORT` | 4000 | API port |
 | `DATABASE_URL` | – | PostgreSQL connection string |
 | `COINGECKO_API_KEY` | – | Optional CoinGecko demo key (higher rate limits) |
-| `POLL_INTERVAL_MS` | 60000 | Price Aggregation Service interval |
+| `POLL_INTERVAL_MS` | 60000 | Price Aggregation Service interval (minimum 10000; invalid values fall back to 60000) |
+| `CORS_ORIGIN` | http://localhost:5180 | Browser origin(s) allowed to call the API |
 | `ANTHROPIC_API_KEY` | – | Optional: Claude-written answers in the assistant |
 
 Tests: `cd server && npm test` (vitest), typecheck: `npm run typecheck`.
@@ -186,6 +187,10 @@ Tests: `cd server && npm test` (vitest), typecheck: `npm run typecheck`.
 ## Trade-offs and next steps
 
 - **Single demo user.** The schema is keyed by `user_id`; adding auth middleware to supply it is the next step.
+  Until then, CORS is restricted to the dashboard's origin.
+- **Data integrity.** Trades are a read-modify-write inside a transaction with a `SELECT … FOR UPDATE` row lock
+  (5 concurrent buys were tested and none were lost); saving targets is atomic; alerts only move `active → triggered`;
+  simulated fallback prices never fire alerts or set trade prices.
 - **Polling, not push.** The client polls the server cache every 15 s (the server polls CoinGecko every 60 s).
   Server-Sent Events from the aggregator would be the natural upgrade.
 - **Number precision.** PostgreSQL stores `NUMERIC`; JavaScript maths uses doubles with explicit rounding on output.

@@ -1,4 +1,4 @@
-import { query } from '../db/pool.js';
+import { query, withTransaction } from '../db/pool.js';
 
 export interface TargetRow {
   assetId: string;
@@ -12,14 +12,13 @@ export const targetsRepo = {
     return rows.map((r) => ({ assetId: r.asset_id, targetPct: Number(r.target_pct) }));
   },
 
+  /** Atomic replace: concurrent saves can't interleave their DELETE/INSERTs. */
   async replaceAll(userId: number, targets: TargetRow[]): Promise<void> {
-    await query(`DELETE FROM target_allocations WHERE user_id = $1`, [userId]);
-    for (const t of targets) {
-      await query(`INSERT INTO target_allocations (user_id, asset_id, target_pct) VALUES ($1, $2, $3)`, [
-        userId,
-        t.assetId,
-        t.targetPct,
-      ]);
-    }
+    await withTransaction(async (q) => {
+      await q(`DELETE FROM target_allocations WHERE user_id = $1`, [userId]);
+      for (const t of targets) {
+        await q(`INSERT INTO target_allocations (user_id, asset_id, target_pct) VALUES ($1, $2, $3)`, [userId, t.assetId, t.targetPct]);
+      }
+    });
   },
 };

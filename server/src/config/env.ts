@@ -1,8 +1,16 @@
 import 'dotenv/config';
 
+/** Reads a numeric env var; blank, malformed or too-small values fall back to the default. */
+const numEnv = (name: string, fallback: number, min: number): number => {
+  const value = Number(process.env[name]);
+  return Number.isFinite(value) && value >= min ? value : fallback;
+};
+
 /** Central runtime configuration. Every tunable lives here, read once from the environment. */
 export const config = {
-  port: Number(process.env.PORT ?? 4000),
+  port: numEnv('PORT', 4000, 1),
+  /** Browser origins allowed to call the API (the Vite dev server by default). */
+  corsOrigins: (process.env.CORS_ORIGIN || 'http://localhost:5180').split(',').map((o) => o.trim()),
   /** e.g. postgres://crypto:crypto@localhost:5432/crypto_dashboard. Empty → in-memory pg-mem fallback. */
   databaseUrl: process.env.DATABASE_URL ?? '',
   coingecko: {
@@ -12,7 +20,7 @@ export const config = {
     timeoutMs: 10_000,
   },
   /** Price Aggregation Service poll interval: the spec asks for 60 seconds. */
-  pollIntervalMs: Number(process.env.POLL_INTERVAL_MS ?? 60_000),
+  pollIntervalMs: numEnv('POLL_INTERVAL_MS', 60_000, 10_000),
   demoUserId: 1,
   rebalance: {
     /** Drift (in percentage points) tolerated before an asset is flagged BUY/SELL. */

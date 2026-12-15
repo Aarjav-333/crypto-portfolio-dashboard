@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { findCoin } from '../config/env.js';
+import { withTransaction } from '../db/pool.js';
 import { holdingsRepo } from '../repositories/holdings.repo.js';
 import { AppError } from '../utils/errors.js';
 import { priceDecimals, round, sum } from '../utils/math.js';
@@ -122,26 +123,32 @@ export async function recordTrade(userId: number, assetIdOrSymbol: string, input
   const coin = findCoin(assetIdOrSymbol);
   if (!coin) throw new AppError(404, `Unknown asset "${assetIdOrSymbol}"`);
   const { side, quantity } = tradeSchema.parse(input);
-  const livePrice = priceAggregator.getQuote(coin.id)?.priceUsd;
+  const simulated = priceAggregator.getStatus().source === 'simulated';
+  const livePrice = simulated ? undefined : priceAggregator.getQuote(coin.id)?.priceUsd;
   const price = input.priceUsd ?? livePrice;
-  if (!price) throw new AppError(503, `No live price available for ${coin.symbol}`);
-
-  const existing = await holdingsRepo.findOne(userId, coin.id);
-  const heldQty = existing?.quantity ?? 0;
-  const heldAvg = existing?.avgBuyPrice ?? 0;
-
-  let newQty: number;
-  let newAvg: number;
-  if (side === 'buy') {
-    newQty = heldQty + quantity;
-    newAvg = (heldQty * heldAvg + quantity * price) / newQty;
-  } else {
-    if (quantity > heldQty + 1e-12) {
-      throw new AppError(400, `Cannot sell ${quantity} ${coin.symbol}: only ${heldQty} held`);
-    }
-    newQty = heldQty - quantity;
-    newAvg = heldAvg; // selling does not change the average cost of the remaining units
+  if (!price) {
+    throw new AppError(503, `No live price for ${coin.symbol} right now; give an explicit price, e.g. "buy 1 ${coin.symbol} at 45000"`);
   }
-  await holdingsRepo.upsert(userId, coin.id, round(newQty, 10), round(newAvg, 8));
+
+  // Read-modify-write inside one transaction with a row lock, so concurrent trades can't lose updates.
+  const { newQty, newAvg } = await withTransaction(async (q) => {
+    const existing = await holdingsRepo.findForUpdate(q, userId, coin.id);
+    const heldQty = existing?.quantity ?? 0;
+    const heldAvg = existing?.avgBuyPrice ?? 0;
+    let qty: number;
+    let avg: number;
+    if (side === 'buy') {
+      qty = heldQty + quantity;
+      avg = (heldQty * heldAvg + quantity * price) / qty;
+    } else {
+      if (quantity > heldQty + 1e-12) {
+        throw new AppError(400, `Cannot sell ${quantity} ${coin.symbol}: only ${heldQty} held`);
+      }
+      qty = heldQty - quantity;
+      avg = heldAvg; // selling does not change the average cost of the remaining units
+    }
+    await holdingsRepo.upsert(userId, coin.id, round(qty, 10), round(avg, 8), q);
+    return { newQty: qty, newAvg: avg };
+  });
   return { assetId: coin.id, symbol: coin.symbol, side, quantity, priceUsd: price, newQuantity: round(newQty, 10), newAvgBuyPrice: round(newAvg, 8) };
 }

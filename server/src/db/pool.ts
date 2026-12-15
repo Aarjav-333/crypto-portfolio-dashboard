@@ -11,7 +11,10 @@ interface Queryable {
 }
 
 let pool: Queryable | null = null;
+let pgPool: pg.Pool | null = null;
 export let dbMode: 'postgres' | 'pg-mem' = 'pg-mem';
+
+export type QueryFn = <T = Record<string, unknown>>(text: string, params?: unknown[]) => Promise<T[]>;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -28,13 +31,16 @@ export async function query<T = Record<string, unknown>>(text: string, params: u
  */
 export async function initDb(): Promise<void> {
   if (config.databaseUrl) {
+    const candidate = new pg.Pool({ connectionString: config.databaseUrl, max: 10 });
+    // Without this listener an idle-client error (DB restart, network blip) would crash the process.
+    candidate.on('error', (err) => console.warn(`[db] idle client error: ${err.message}`));
     try {
-      const pgPool = new pg.Pool({ connectionString: config.databaseUrl, max: 10 });
-      await pgPool.query('SELECT 1');
-      pool = pgPool;
+      await candidate.query('SELECT 1');
+      pool = pgPool = candidate;
       dbMode = 'postgres';
     } catch (err) {
       console.warn(`[db] PostgreSQL unreachable (${(err as Error).message}); falling back to in-memory pg-mem`);
+      await candidate.end().catch(() => undefined);
     }
   }
   if (!pool) {
@@ -47,6 +53,30 @@ export async function initDb(): Promise<void> {
   await seed();
   console.log(`[db] ready (mode=${dbMode})`);
 }
+
+/**
+ * Runs `fn` in one transaction on a dedicated connection (BEGIN/COMMIT, ROLLBACK on error).
+ * The pg-mem demo fallback is a single in-process database, so there it runs the queries directly.
+ */
+export async function withTransaction<T>(fn: (q: QueryFn) => Promise<T>): Promise<T> {
+  if (!pgPool) return fn(query);
+  const client = await pgPool.connect();
+  const q: QueryFn = async (text, params = []) => (await client.query(text, params)).rows;
+  try {
+    await client.query('BEGIN');
+    const result = await fn(q);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** Row lock for read-modify-write in a transaction (pg-mem does not support FOR UPDATE). */
+export const forUpdate = () => (dbMode === 'postgres' ? 'FOR UPDATE' : '');
 
 async function migrate(): Promise<void> {
   const sql = fs.readFileSync(path.join(here, 'schema.sql'), 'utf8');

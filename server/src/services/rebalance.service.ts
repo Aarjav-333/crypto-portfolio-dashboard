@@ -162,7 +162,8 @@ export async function getTargetPresets(userId: number) {
   const current = toHundred(valuation.positions.map((p) => (p.valueUsd / (valuation.totals.netWorthUsd || 1)) * 100));
   const equal = toHundred(ids.map(() => 100 / (ids.length || 1)));
   const savedMap = new Map(saved.map((s) => [s.assetId, s.targetPct]));
-  const savedComplete = ids.length > 0 && ids.every((id) => savedMap.has(id));
+  // Saved targets apply only if they cover exactly the assets held now (a sold-out asset invalidates them).
+  const savedComplete = ids.length > 0 && saved.length === ids.length && ids.every((id) => savedMap.has(id));
 
   return {
     assets: valuation.positions.map((p, i) => ({

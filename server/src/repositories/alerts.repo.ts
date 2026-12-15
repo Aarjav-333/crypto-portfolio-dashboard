@@ -52,8 +52,14 @@ export const alertsRepo = {
     return mapRow(created[0]);
   },
 
-  async markTriggered(id: number, price: number): Promise<void> {
-    await query(`UPDATE price_alerts SET status = 'triggered', triggered_at = now(), triggered_price = $2 WHERE id = $1`, [id, price]);
+  /** Guarded by status so an alert dismissed or deleted mid-poll is not resurrected. Returns true if updated. */
+  async markTriggered(id: number, price: number): Promise<boolean> {
+    const rows = await query<any>(
+      `UPDATE price_alerts SET status = 'triggered', triggered_at = now(), triggered_price = $2
+        WHERE id = $1 AND status = 'active' RETURNING id`,
+      [id, price],
+    );
+    return rows.length > 0;
   },
 
   async setStatus(userId: number, id: number, status: AlertStatus): Promise<boolean> {

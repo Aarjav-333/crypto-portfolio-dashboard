@@ -1,4 +1,4 @@
-import { query } from '../db/pool.js';
+import { forUpdate, query, type QueryFn } from '../db/pool.js';
 
 export interface HoldingRow {
   assetId: string;
@@ -31,8 +31,17 @@ export const holdingsRepo = {
     return (await this.findByUser(userId)).find((h) => h.assetId === assetId);
   },
 
-  async upsert(userId: number, assetId: string, quantity: number, avgBuyPrice: number): Promise<void> {
-    await query(
+  /** Reads one holding and locks its row until the surrounding transaction ends. */
+  async findForUpdate(q: QueryFn, userId: number, assetId: string): Promise<{ quantity: number; avgBuyPrice: number } | undefined> {
+    const rows = await q<any>(
+      `SELECT quantity, avg_buy_price FROM holdings WHERE user_id = $1 AND asset_id = $2 ${forUpdate()}`,
+      [userId, assetId],
+    );
+    return rows[0] ? { quantity: Number(rows[0].quantity), avgBuyPrice: Number(rows[0].avg_buy_price) } : undefined;
+  },
+
+  async upsert(userId: number, assetId: string, quantity: number, avgBuyPrice: number, q: QueryFn = query): Promise<void> {
+    await q(
       `INSERT INTO holdings (user_id, asset_id, quantity, avg_buy_price, updated_at)
             VALUES ($1, $2, $3, $4, now())
        ON CONFLICT (user_id, asset_id)

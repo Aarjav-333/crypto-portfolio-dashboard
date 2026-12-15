@@ -12,7 +12,8 @@ import { errorMiddleware } from './utils/errors.js';
 
 export function createApp() {
   const app = express();
-  app.use(cors());
+  // Only the dashboard's own origin may call the API from a browser (no auth in this single-user demo).
+  app.use(cors({ origin: config.corsOrigins }));
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/health', (_req, res) =>

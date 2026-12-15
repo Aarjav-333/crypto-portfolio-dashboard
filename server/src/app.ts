@@ -6,6 +6,7 @@ import { chatRouter } from './routes/chat.routes.js';
 import { marketRouter } from './routes/market.routes.js';
 import { portfolioRouter, rebalanceRouter } from './routes/portfolio.routes.js';
 import { config } from './config/env.js';
+import { coingeckoCooldown } from './services/coingecko.client.js';
 import { priceAggregator } from './services/priceAggregator.service.js';
 import { errorMiddleware } from './utils/errors.js';
 
@@ -15,7 +16,7 @@ export function createApp() {
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/health', (_req, res) =>
-    res.json({ status: 'ok', db: dbMode, prices: priceAggregator.getStatus(), assistant: config.assistant.llmEnabled ? 'claude' : 'rules' }),
+    res.json({ status: 'ok', db: dbMode, prices: priceAggregator.getStatus(), coingeckoCooldownSec: coingeckoCooldown(), assistant: config.assistant.llmEnabled ? 'claude' : 'rules' }),
   );
   app.use('/api/market', marketRouter);
   app.use('/api/portfolio', portfolioRouter);

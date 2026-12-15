@@ -3,6 +3,7 @@ import { holdingsRepo } from '../repositories/holdings.repo.js';
 import { AppError } from '../utils/errors.js';
 import { pctChange, round } from '../utils/math.js';
 import { coingecko } from './coingecko.client.js';
+import { priceAggregator } from './priceAggregator.service.js';
 
 export const benchmarkQuerySchema = z.object({ days: z.coerce.number().int().refine((d) => [7, 30, 90].includes(d), 'days must be 7, 30 or 90').default(30) });
 
@@ -11,10 +12,13 @@ const BENCHMARKS = [
   { id: 'ethereum', label: 'ETH' },
 ] as const;
 
-const CACHE_TTL_MS = 30 * 60_000;
+/** Past daily closes never change, so history is cached for hours; today's point uses the live price. */
+const CACHE_TTL_MS = 6 * 60 * 60_000;
 const cache = new Map<string, { expires: number; prices: Map<string, number> }>();
 
 /** Daily closes keyed by UTC date (YYYY-MM-DD); cached because history changes slowly. */
+const isCached = (coinId: string, days: number) => (cache.get(`${coinId}:${days}`)?.expires ?? 0) > Date.now();
+
 async function dailyPrices(coinId: string, days: number): Promise<Map<string, number>> {
   const key = `${coinId}:${days}`;
   const hit = cache.get(key);
@@ -52,6 +56,13 @@ export async function getBenchmark(userId: number, days: number) {
     for (const id of ids) series.set(id, await dailyPrices(id, days)); // sequential: gentle on the rate limit
   } catch (err) {
     throw new AppError(503, `Historical data temporarily unavailable (${(err as Error).message}). Try again in a minute.`);
+  }
+
+  // End the series at "now": today's point comes from the live 60 s price feed.
+  const today = new Date().toISOString().slice(0, 10);
+  for (const id of ids) {
+    const live = priceAggregator.getQuote(id)?.priceUsd;
+    if (live) series.get(id)!.set(today, live);
   }
 
   // Only use dates where every asset has a price.
@@ -94,13 +105,18 @@ export async function getBenchmark(userId: number, days: number) {
 export async function warmBenchmarkCache(userId: number, days = 30, spacingMs = 15_000): Promise<void> {
   const holdings = await holdingsRepo.findByUser(userId);
   const ids = [...new Set([...BENCHMARKS.map((b) => b.id), ...holdings.map((h) => h.assetId)])];
-  for (const id of ids) {
-    try {
-      await dailyPrices(id, days);
-    } catch (err) {
-      console.warn(`[benchmark] warm-up for ${id} failed: ${(err as Error).message}`);
+  // Several passes so coins skipped during a rate-limit cool-down are retried later.
+  for (let pass = 0; pass < 5; pass++) {
+    const pending = ids.filter((id) => !isCached(id, days));
+    if (!pending.length) break;
+    for (const id of pending) {
+      try {
+        await dailyPrices(id, days);
+      } catch (err) {
+        console.warn(`[benchmark] warm-up for ${id} deferred: ${(err as Error).message}`);
+      }
+      await new Promise((r) => setTimeout(r, spacingMs));
     }
-    await new Promise((r) => setTimeout(r, spacingMs));
   }
-  console.log('[benchmark] history cache warmed');
+  console.log(`[benchmark] history cache warm-up finished (${ids.filter((id) => isCached(id, days)).length}/${ids.length} coins)`);
 }

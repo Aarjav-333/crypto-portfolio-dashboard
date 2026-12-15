@@ -22,13 +22,27 @@ export interface CgMarket {
   last_updated: string;
 }
 
-async function cgFetch<T>(path: string, params: Record<string, string>): Promise<T> {
+/**
+ * Shared rate-limit guard. After a 429 every low-priority call (charts, history) is skipped until
+ * the cool-down ends, so the 60 s price poll (high priority) keeps the free-tier quota.
+ */
+let cooldownUntil = 0;
+export const coingeckoCooldown = () => Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000));
+
+async function cgFetch<T>(path: string, params: Record<string, string>, priority: 'high' | 'low' = 'low'): Promise<T> {
+  if (priority === 'low' && Date.now() < cooldownUntil) {
+    throw new UpstreamError(`CoinGecko rate-limit cool-down (${coingeckoCooldown()}s left)`, 429);
+  }
   const url = new URL(config.coingecko.baseUrl + path);
   Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
   const headers: Record<string, string> = { accept: 'application/json' };
   if (config.coingecko.apiKey) headers['x-cg-demo-api-key'] = config.coingecko.apiKey;
 
   const res = await fetch(url, { headers, signal: AbortSignal.timeout(config.coingecko.timeoutMs) });
+  if (res.status === 429) {
+    const retryAfter = Number(res.headers.get('retry-after'));
+    cooldownUntil = Date.now() + (retryAfter > 0 ? retryAfter * 1000 : 60_000);
+  }
   if (!res.ok) throw new UpstreamError(`CoinGecko responded ${res.status} for ${path}`, res.status);
   return (await res.json()) as T;
 }
@@ -41,7 +55,7 @@ export const coingecko = {
       ids: ids.join(','),
       price_change_percentage: '1h,24h,7d',
       sparkline: 'false',
-    }),
+    }, 'high'),
 
   /** OHLC candles: days=1 → 30-min candles, days=7/30 → 4-hour candles. Rows: [ts, o, h, l, c]. */
   getOhlc: (coinId: string, days: number) =>

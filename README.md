@@ -115,8 +115,13 @@ drawdown.
 - The backend is the **only** CoinGecko caller: one batched markets request per minute for all coins.
 - If a poll fails, the last good prices keep being served, marked `stale`. A simulated random-walk feed (labelled
   in the UI) is used **only** if the server boots with no data at all.
-- Chart and history responses are cached. Benchmark history is warmed in the background, one coin every 15 s, and the
-  UI retries automatically on a 503 caused by rate limits.
+- **429 cool-down with priority:** after a 429 (honouring `Retry-After`), low-priority calls (charts, history) are
+  skipped until the cool-down ends, so the 60 s price poll keeps the quota. `/api/health` shows the remaining cool-down.
+- Chart responses are cached (1–10 min). Daily history is cached for 6 h, since past closes never change, and today's
+  point comes from the live feed. History is warmed in the background, one coin every 15 s, with retries, and the UI
+  retries automatically while it loads.
+- Without a key the public API allows only a few calls per minute. Setting `COINGECKO_API_KEY` (free demo key) raises
+  the limit considerably.
 
 ---
 

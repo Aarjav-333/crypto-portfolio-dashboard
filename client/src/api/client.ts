@@ -36,6 +36,7 @@ export interface Position {
   dayChangeUsd: number;
   allocationPct: number;
   trend: 'gain' | 'loss' | 'flat';
+  priced: boolean;
 }
 
 export interface Portfolio {

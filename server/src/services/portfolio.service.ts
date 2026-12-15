@@ -22,6 +22,8 @@ export interface Position {
   dayChangeUsd: number;
   allocationPct: number;
   trend: 'gain' | 'loss' | 'flat';
+  /** False when no price is available yet: excluded from totals, never shown as a -100% loss. */
+  priced: boolean;
 }
 
 export interface PortfolioValuation {
@@ -34,6 +36,7 @@ export interface PortfolioValuation {
     dayChangeUsd: number;
     dayChangePct: number;
     assetCount: number;
+    unpricedSymbols: string[];
     bestPerformer: { symbol: string; pnlPct: number } | null;
     worstPerformer: { symbol: string; pnlPct: number } | null;
   };
@@ -51,21 +54,22 @@ export async function getValuation(userId: number): Promise<PortfolioValuation> 
 
   const raw = holdings.map((h) => {
     const quote = prices.get(h.assetId);
-    const price = quote?.priceUsd ?? 0;
+    const priced = Boolean(quote && quote.priceUsd > 0);
+    const price = priced ? quote!.priceUsd : 0;
     const value = h.quantity * price;
     const cost = h.quantity * h.avgBuyPrice;
     const change24 = quote?.change24hPct ?? 0;
     // Value 24h ago = value / (1 + change) → today's USD move for this position.
     const dayChange = value - value / (1 + change24 / 100);
-    return { h, quote, price, value, cost, change24, dayChange };
+    return { h, quote, price, value, cost, change24, dayChange, priced };
   });
 
   const netWorth = sum(raw.map((r) => r.value));
-  const totalCost = sum(raw.map((r) => r.cost));
+  const totalCost = sum(raw.filter((r) => r.priced).map((r) => r.cost)); // unknown value → keep its cost out of P&L
   const totalDayChange = sum(raw.map((r) => r.dayChange));
 
-  const positions: Position[] = raw.map(({ h, quote, price, value, cost, change24, dayChange }) => {
-    const pnl = value - cost;
+  const positions: Position[] = raw.map(({ h, quote, price, value, cost, change24, dayChange, priced }) => {
+    const pnl = priced ? value - cost : 0;
     const pnlPct = cost > 0 ? (pnl / cost) * 100 : 0;
     return {
       assetId: h.assetId,
@@ -83,11 +87,12 @@ export async function getValuation(userId: number): Promise<PortfolioValuation> 
       dayChangeUsd: round(dayChange),
       allocationPct: netWorth > 0 ? round((value / netWorth) * 100) : 0,
       trend: pnl > 0 ? 'gain' : pnl < 0 ? 'loss' : 'flat',
+      priced,
     };
   });
   positions.sort((a, b) => b.valueUsd - a.valueUsd);
 
-  const byPnl = [...positions].sort((a, b) => b.pnlPct - a.pnlPct);
+  const byPnl = positions.filter((p) => p.priced).sort((a, b) => b.pnlPct - a.pnlPct);
   const totalPnl = netWorth - totalCost;
   const prevNetWorth = netWorth - totalDayChange;
 
@@ -101,6 +106,7 @@ export async function getValuation(userId: number): Promise<PortfolioValuation> 
       dayChangeUsd: round(totalDayChange),
       dayChangePct: prevNetWorth > 0 ? round((totalDayChange / prevNetWorth) * 100) : 0,
       assetCount: positions.length,
+      unpricedSymbols: positions.filter((p) => !p.priced).map((p) => p.symbol),
       bestPerformer: byPnl[0] ? { symbol: byPnl[0].symbol, pnlPct: byPnl[0].pnlPct } : null,
       worstPerformer: byPnl.at(-1) ? { symbol: byPnl.at(-1)!.symbol, pnlPct: byPnl.at(-1)!.pnlPct } : null,
     },

@@ -70,6 +70,7 @@ client/src
 | 21:31 | Final browser verification (benchmark, alerts toast, rebalance) + README screenshots | ✅ |
 | 21:48 | Code review of `server/src`: fixed all 12 findings (chat parsing, transactions/row locks, alert status guard, simulated-price safety, CORS, env validation, pool errors); verified on PostgreSQL and pg-mem | ✅ |
 | 21:53 | Code review of `client/src`: fixed all 7 findings (stale-response races, stale results after errors, chart zoom reset on poll, preset/benchmark refresh after save/trade) | ✅ |
+| 22:01 | Second `server/src` review: fixed all 10 findings (dollar-amount/'for'/decimal parsing, per-quote simulated flag, no stale snapshots, 400/413 for bad bodies, pg-mem serialised transactions, warm-up crash, unpriced holdings) | ✅ |
 
 ### Requirement checklist
 

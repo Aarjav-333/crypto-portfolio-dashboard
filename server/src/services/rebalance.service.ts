@@ -114,6 +114,8 @@ export function computeRebalance(
 export async function simulateRebalance(userId: number, input: RebalanceRequest) {
   const req = rebalanceRequestSchema.parse(input);
   const valuation = await getValuation(userId);
+  const unpriced = valuation.positions.filter((p) => !p.priced).map((p) => p.symbol);
+  if (unpriced.length) throw new AppError(503, `No live price yet for ${unpriced.join(', ')}; try again after the next price update`);
   const held = new Set(valuation.positions.map((p) => p.assetId));
 
   const seen = new Set<string>();

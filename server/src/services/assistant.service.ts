@@ -182,7 +182,7 @@ async function answerWithRules(userId: number, message: string, intent: Intent):
     }
     case 'performance': {
       const { positions } = await getValuation(userId);
-      const sorted = [...positions].sort((a, b) => b.pnlPct - a.pnlPct);
+      const sorted = positions.filter((p) => p.priced).sort((a, b) => b.pnlPct - a.pnlPct);
       const best = sorted[0];
       const worst = sorted.at(-1)!;
       if (!best) return { reply: 'You have no holdings yet.', intent };

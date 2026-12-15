@@ -54,9 +54,13 @@ export function PortfolioGrid({ portfolio, onRebalance, onSelectCoin }: Props) {
                 <h3>{p.name}</h3>
                 <span className="muted">{p.symbol} · {formatUsd(p.priceUsd)}</span>
               </div>
-              <span className={`badge badge--lg ${tone(p.pnlPct)}`}>{p.pnlPct > 0 ? '▲' : p.pnlPct < 0 ? '▼' : ''} {formatPct(p.pnlPct)}</span>
+              {p.priced ? (
+                <span className={`badge badge--lg ${tone(p.pnlPct)}`}>{p.pnlPct > 0 ? '▲' : p.pnlPct < 0 ? '▼' : ''} {formatPct(p.pnlPct)}</span>
+              ) : (
+                <span className="badge badge--lg">price pending</span>
+              )}
             </header>
-            <div className="asset-card__value">{formatMoney(p.valueUsd)}</div>
+            <div className="asset-card__value">{p.priced ? formatMoney(p.valueUsd) : '–'}</div>
             <dl>
               <div><dt>Holdings</dt><dd>{formatQty(p.quantity)} {p.symbol}</dd></div>
               <div><dt>P&amp;L</dt><dd className={tone(p.pnlUsd)}>{formatMoney(p.pnlUsd)}</dd></div>

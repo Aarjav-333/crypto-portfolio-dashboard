@@ -14,7 +14,7 @@ async function main() {
   createApp().listen(config.port, () => {
     console.log(`[server] listening on http://localhost:${config.port} (poll every ${config.pollIntervalMs / 1000}s)`);
   });
-  void warmBenchmarkCache(config.demoUserId);
+  warmBenchmarkCache(config.demoUserId).catch((err) => console.warn(`[benchmark] warm-up aborted: ${(err as Error).message}`));
 }
 
 main().catch((err) => {

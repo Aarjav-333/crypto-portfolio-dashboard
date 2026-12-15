@@ -123,8 +123,8 @@ export async function recordTrade(userId: number, assetIdOrSymbol: string, input
   const coin = findCoin(assetIdOrSymbol);
   if (!coin) throw new AppError(404, `Unknown asset "${assetIdOrSymbol}"`);
   const { side, quantity } = tradeSchema.parse(input);
-  const simulated = priceAggregator.getStatus().source === 'simulated';
-  const livePrice = simulated ? undefined : priceAggregator.getQuote(coin.id)?.priceUsd;
+  const quote = priceAggregator.getQuote(coin.id);
+  const livePrice = quote && !quote.simulated ? quote.priceUsd : undefined; // simulated prices never set a trade price
   const price = input.priceUsd ?? livePrice;
   if (!price) {
     throw new AppError(503, `No live price for ${coin.symbol} right now; give an explicit price, e.g. "buy 1 ${coin.symbol} at 45000"`);

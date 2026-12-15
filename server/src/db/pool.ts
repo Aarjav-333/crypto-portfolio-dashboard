@@ -56,10 +56,16 @@ export async function initDb(): Promise<void> {
 
 /**
  * Runs `fn` in one transaction on a dedicated connection (BEGIN/COMMIT, ROLLBACK on error).
- * The pg-mem demo fallback is a single in-process database, so there it runs the queries directly.
+ * The pg-mem fallback has no row locks, so there transactional blocks are serialised in-process.
  */
+let memTxQueue: Promise<void> = Promise.resolve();
+
 export async function withTransaction<T>(fn: (q: QueryFn) => Promise<T>): Promise<T> {
-  if (!pgPool) return fn(query);
+  if (!pgPool) {
+    const run = memTxQueue.then(() => fn(query));
+    memTxQueue = run.then(() => undefined, () => undefined);
+    return run;
+  }
   const client = await pgPool.connect();
   const q: QueryFn = async (text, params = []) => (await client.query(text, params)).rows;
   try {

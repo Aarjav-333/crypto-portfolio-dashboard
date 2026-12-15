@@ -23,8 +23,8 @@ export async function createAlert(userId: number, input: z.infer<typeof createAl
   const coin = findCoin(asset);
   if (!coin) throw new AppError(404, `Unknown asset "${asset}"`);
   // Simulated fallback prices are not real market data: never fire alerts on them.
-  const simulated = priceAggregator.getStatus().source === 'simulated';
-  const livePrice = simulated ? null : priceAggregator.getQuote(coin.id)?.priceUsd ?? null;
+  const quote = priceAggregator.getQuote(coin.id);
+  const livePrice = quote && !quote.simulated ? quote.priceUsd : null;
   const alert = await alertsRepo.create(userId, coin.id, direction, targetPrice, sourceText ?? null);
   // If the condition already holds, trigger immediately instead of waiting for the next poll.
   if (livePrice != null && isConditionMet(direction, livePrice, targetPrice)) {
@@ -39,7 +39,8 @@ export async function evaluateAlerts(quotes: Map<string, MarketQuote>): Promise<
   if (priceAggregator.getStatus().source === 'simulated') return; // only real prices may trigger alerts
   const active = await alertsRepo.findActive();
   for (const alert of active) {
-    const price = quotes.get(alert.assetId)?.priceUsd;
+    const quote = quotes.get(alert.assetId);
+    const price = quote && !quote.simulated ? quote.priceUsd : undefined;
     if (price != null && isConditionMet(alert.direction, price, alert.targetPrice) && (await alertsRepo.markTriggered(alert.id, price))) {
       console.log(`[alerts] #${alert.id} ${alert.symbol} ${alert.direction} ${alert.targetPrice} triggered at ${price}`);
     }

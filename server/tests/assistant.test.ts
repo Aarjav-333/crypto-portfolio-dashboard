@@ -36,6 +36,15 @@ describe('natural-language parsing', () => {
     expect(parseTrade('If I sold 1 BTC what would my net worth be')).toBeNull();
   });
 
+  it('second review: dollar amounts, "for" totals, partial decimals', () => {
+    expect(parseTrade('buy 500 usd of sol')).toBeNull();
+    expect(parseTrade('bought 2 ETH for 7000')).toMatchObject({ quantity: 2, priceUsd: 3500 });
+    expect(parseTrade('sold 2 eth at 1500')).toMatchObject({ priceUsd: 1500 });
+    expect(parseAlert('Alert me if BTC goes above 1.5%')).toBeNull();
+    expect(parseAlert('Alert me if ETH rises over 2.5 percent')).toBeNull();
+    expect(parseAlert('Alert me if ETH goes above 2500.')).toMatchObject({ direction: 'above', targetPrice: 2500 });
+  });
+
   it('classifies intents', () => {
     expect(classify("What's my net worth?")).toBe('net_worth');
     expect(classify('Best performer?')).toBe('performance');

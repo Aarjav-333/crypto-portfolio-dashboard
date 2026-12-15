@@ -28,6 +28,13 @@ export function errorMiddleware(err: unknown, _req: Request, res: Response, _nex
   if (err instanceof AppError) {
     return res.status(err.status).json({ error: err.message, details: err.details });
   }
+  // body-parser errors carry a client status: malformed JSON → 400, oversized body → 413.
+  const httpErr = err as { status?: number; statusCode?: number; expose?: boolean; message?: string };
+  const status = httpErr.status ?? httpErr.statusCode;
+  if (typeof status === 'number' && status >= 400 && status < 500 && httpErr.expose) {
+    const message = status === 400 ? 'Malformed JSON body' : status === 413 ? 'Request body too large' : httpErr.message;
+    return res.status(status).json({ error: message });
+  }
   console.error('[unhandled]', err);
   return res.status(500).json({ error: 'Internal server error' });
 }

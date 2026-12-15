@@ -61,8 +61,8 @@ export async function getBenchmark(userId: number, days: number) {
   // End the series at "now": today's point comes from the live 60 s price feed.
   const today = new Date().toISOString().slice(0, 10);
   for (const id of ids) {
-    const live = priceAggregator.getQuote(id)?.priceUsd;
-    if (live) series.get(id)!.set(today, live);
+    const quote = priceAggregator.getQuote(id);
+    if (quote && !quote.simulated) series.get(id)!.set(today, quote.priceUsd); // never mix simulated prices into real history
   }
 
   // Only use dates where every asset has a price.

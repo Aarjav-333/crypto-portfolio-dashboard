@@ -22,6 +22,8 @@ export interface MarketQuote {
   direction: 'up' | 'down' | 'flat';
   /** Direction versus the previous poll (tick-to-tick flash). */
   tickDirection: 'up' | 'down' | 'flat';
+  /** True for fallback random-walk prices: never used for alerts, trades or benchmarks. */
+  simulated: boolean;
 }
 
 export interface AggregatorStatus {
@@ -96,6 +98,7 @@ class PriceAggregator {
   async refresh(): Promise<void> {
     const now = new Date();
     this.status.lastAttempt = now.toISOString();
+    let fresh = false;
     this.status.nextPollAt = new Date(now.getTime() + config.pollIntervalMs).toISOString();
     try {
       const markets = await coingecko.getMarkets(TRACKED_COINS.map((c) => c.id));
@@ -117,21 +120,32 @@ class PriceAggregator {
           low24h: m.low_24h,
           direction: directionOf(change24),
           tickDirection: prev ? directionOf(m.current_price - prev.priceUsd) : 'flat',
+          simulated: false,
         });
       }
+      // A partial response must not leave earlier simulated quotes looking like real data.
+      const returned = new Set(markets.map((m) => m.id));
+      for (const [id, q] of this.quotes) if (q.simulated && !returned.has(id)) this.quotes.delete(id);
       Object.assign(this.status, { source: 'coingecko', lastUpdated: now.toISOString(), lastError: null, stale: false });
+      fresh = true;
     } catch (err) {
       this.status.lastError = (err as Error).message;
       this.status.stale = true;
       console.warn(`[aggregator] poll failed: ${this.status.lastError}`);
       // Never leave the dashboard empty: simulate a gentle random walk until CoinGecko recovers.
-      if (this.quotes.size === 0 || this.status.source === 'simulated') this.simulateTick(now);
+      if (this.quotes.size === 0 || this.status.source === 'simulated') {
+        this.simulateTick(now);
+        fresh = true;
+      }
     }
 
+    // Persist only prices produced by this poll; re-saving stale quotes would fake a flat history.
     try {
-      await snapshotsRepo.insertMany(
-        this.getQuotes().map((q) => ({ assetId: q.id, priceUsd: q.priceUsd, change24hPct: q.change24hPct, source: this.status.source })),
-      );
+      if (fresh) {
+        await snapshotsRepo.insertMany(
+          this.getQuotes().map((q) => ({ assetId: q.id, priceUsd: q.priceUsd, change24hPct: q.change24hPct, source: q.simulated ? 'simulated' : 'coingecko' })),
+        );
+      }
     } catch (err) {
       console.warn(`[aggregator] snapshot persist failed: ${(err as Error).message}`);
     }
@@ -156,6 +170,7 @@ class PriceAggregator {
         priceUsd: price, change1hPct: null, change24hPct: round(change24, 2), change7dPct: null,
         marketCapUsd: null, volume24hUsd: null, high24h: null, low24h: null,
         direction: directionOf(change24), tickDirection: prev ? directionOf(price - prev.priceUsd) : 'flat',
+        simulated: true,
       });
     }
     Object.assign(this.status, { source: 'simulated', lastUpdated: now.toISOString() });

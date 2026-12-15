@@ -62,7 +62,8 @@ export function parseAmount(raw: string, suffix?: string): number {
 const ALERT_WORDS = /\b(alert|notify|remind|ping|warn|tell me|let me know)\b/i;
 
 /** A price number; rejects quantities that are not prices: "5%", "7 days", "24h", "2 weeks". */
-const PRICE_NUM = String.raw`\$?\s*(\d[\d,]*(?:\.\d+)?)\s*([km])?\b(?!\s*(?:%|percent|days?\b|d\b|hours?\b|hrs?\b|h\b|weeks?\b|w\b|months?\b|mins?\b|minutes?\b|times\b|x\b))`;
+// `(?!\d|[.,]\d)` stops backtracking into a partial number ("1.5%" must not match as "1").
+const PRICE_NUM = String.raw`\$?\s*(\d[\d,]*(?:\.\d+)?)(?!\d|[.,]\d)\s*([km])?\b(?!\s*(?:%|percent|days?\b|d\b|hours?\b|hrs?\b|h\b|weeks?\b|w\b|months?\b|mins?\b|minutes?\b|times\b|x\b))`;
 const ABOVE = String.raw`above|over|exceeds?|surpass(?:es)?|tops?|higher than|more than|greater than|>|(?:rises?|climbs?|goes up|jumps?|pumps?) (?:to|past)`;
 const BELOW = String.raw`below|under|beneath|lower than|less than|<|(?:drops?|falls?|dips?|sinks?|goes down|crash(?:es)?|dumps?) (?:to|past)`;
 const NEUTRAL = String.raw`hits?|reach(?:es)?|cross(?:es)?|touch(?:es)?|at`;
@@ -70,9 +71,9 @@ const NEUTRAL = String.raw`hits?|reach(?:es)?|cross(?:es)?|touch(?:es)?|at`;
 const PRICE_PHRASE = new RegExp(String.raw`(?:^|[^a-z])(${ABOVE}|${BELOW}|${NEUTRAL})\s*(?:of\s+)?${PRICE_NUM}`, 'i');
 const ABOVE_RE = new RegExp(String.raw`^(?:${ABOVE})$`, 'i');
 const BELOW_RE = new RegExp(String.raw`^(?:${BELOW})$`, 'i');
-const DOLLAR_PRICE = /\$\s*(\d[\d,]*(?:\.\d+)?)\s*([km])?\b/i;
+const DOLLAR_PRICE = /\$\s*(\d[\d,]*(?:\.\d+)?)(?!\d|[.,]\d)\s*([km])?\b/i;
 
-const TRADE_RE = /\b(buy|bought|add|added|purchase|purchased|sell|sold)\s+(\d[\d,]*(?:\.\d+)?)([km])?\s*([a-z][a-z0-9-]*)(?:.*?(?:\bat\b|@|\bfor\b)\s*\$?\s*(\d[\d,]*(?:\.\d+)?)\s*([km])?\b)?/i;
+const TRADE_RE = /\b(buy|bought|add|added|purchase|purchased|sell|sold)\s+(\d[\d,]*(?:\.\d+)?)([km])?\s*([a-z][a-z0-9-]*)(?:.*?(\bat\b|@|\bfor\b)\s*\$?\s*(\d[\d,]*(?:\.\d+)?)\s*([km])?\b)?/i;
 /** Questions and hypotheticals must never record a trade ("Should I buy 2 ETH?", "If I sold 1 BTC..."). */
 const HYPOTHETICAL = /^\s*(should|would|could|can|do|does|did|is|are|what|how|why|when|if|suppose|imagine)\b|\?\s*$/i;
 
@@ -102,13 +103,17 @@ export function parseTrade(text: string) {
   if (HYPOTHETICAL.test(text)) return null;
   const m = text.match(TRADE_RE);
   if (!m) return null;
-  const coin = detectCoin(m[4]) ?? detectCoin(text);
+  // The word right after the quantity must itself be a coin: "buy 500 usd of sol" is not 500 SOL.
+  const coin = detectCoin(m[4]);
   if (!coin) return null;
+  const quantity = parseAmount(m[2], m[3]);
+  const amount = m[6] ? parseAmount(m[6], m[7]) : undefined;
   return {
     side: /^(sell|sold)$/i.test(m[1]) ? ('sell' as const) : ('buy' as const),
-    quantity: parseAmount(m[2], m[3]),
+    quantity,
     coin,
-    priceUsd: m[5] ? parseAmount(m[5], m[6]) : undefined,
+    // "at/@ X" is a per-unit price; "for X" is the total paid.
+    priceUsd: amount === undefined ? undefined : m[5].toLowerCase() === 'for' ? amount / quantity : amount,
   };
 }
 

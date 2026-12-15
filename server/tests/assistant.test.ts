@@ -15,10 +15,25 @@ describe('natural-language parsing', () => {
     expect(parseAlert('what is the price of BTC')).toBeNull();
   });
 
+  it('does not turn questions or non-price numbers into alerts (review regression)', () => {
+    expect(parseAlert('Tell me how ETH did over the last 7 days')).toBeNull();
+    expect(parseAlert('Alert me if BTC drops 5%')).toBeNull();
+    expect(parseAlert('alert me if BTC drops below 90k in the next 24h')).toMatchObject({ direction: 'below', targetPrice: 90_000 });
+    expect(parseAlert('Alert me if BTC climbs back above 100k after this dip')).toMatchObject({ direction: 'above', targetPrice: 100_000 });
+    expect(parseAlert('let me know when SOL hits 80')).toMatchObject({ coin: { id: 'solana' }, direction: null, targetPrice: 80 });
+  });
+
   it('extracts trades', () => {
     expect(parseTrade('Buy 0.5 SOL')).toMatchObject({ side: 'buy', quantity: 0.5, coin: { id: 'solana' } });
     expect(parseTrade('sold 2 eth at 1500')).toMatchObject({ side: 'sell', quantity: 2, coin: { id: 'ethereum' }, priceUsd: 1500 });
     expect(parseTrade('should I buy?')).toBeNull();
+  });
+
+  it('handles k suffixes and "@ price", and ignores hypotheticals (review regression)', () => {
+    expect(parseTrade('Buy 1k DOGE')).toMatchObject({ side: 'buy', quantity: 1000, coin: { id: 'dogecoin' } });
+    expect(parseTrade('Bought 2 ETH @ 3000')).toMatchObject({ quantity: 2, priceUsd: 3000 });
+    expect(parseTrade('Should I buy 2 ETH?')).toBeNull();
+    expect(parseTrade('If I sold 1 BTC what would my net worth be')).toBeNull();
   });
 
   it('classifies intents', () => {

@@ -50,10 +50,11 @@ export function BenchmarkCard() {
         chartRef.current?.timeScale().fitContent();
       } catch (err) {
         if (cancelled) return;
-        // 503 = CoinGecko rate limit: the server caches what it fetched, so retrying completes the series.
-        if (err instanceof ApiError && err.status === 503) {
-          setStatus('Fetching price history (CoinGecko rate limit), retrying shortly…');
-          retry = window.setTimeout(load, 20_000);
+        // 5xx = backend starting up or CoinGecko rate limit (503). The server caches what it already
+        // fetched, so retrying completes the series.
+        if (err instanceof ApiError && err.status >= 500) {
+          setStatus(err.status === 503 ? 'Fetching price history (CoinGecko rate limit), retrying shortly…' : 'Waiting for the server…');
+          retry = window.setTimeout(load, err.status === 503 ? 20_000 : 5_000);
         } else setStatus((err as Error).message);
       }
     };

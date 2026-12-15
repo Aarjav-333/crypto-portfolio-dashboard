@@ -31,7 +31,8 @@ export default function App() {
 
   // Toast when the server reports a newly triggered alert.
   useEffect(() => {
-    const list = alerts.data?.alerts ?? [];
+    if (!alerts.data) return; // wait for the first response so existing alerts don't toast on load
+    const list = alerts.data.alerts;
     const triggered = list.filter((a) => a.status === 'triggered');
     if (seenTriggered.current) {
       const fresh = triggered.find((a) => !seenTriggered.current!.has(a.id));

@@ -133,6 +133,8 @@ class PriceAggregator {
       this.status.stale = true;
       console.warn(`[aggregator] poll failed: ${this.status.lastError}`);
       // Never leave the dashboard empty: simulate a gentle random walk until CoinGecko recovers.
+      // At boot, prefer the last real prices saved in PostgreSQL (shown as stale) over a simulation.
+      if (this.quotes.size === 0) await this.restoreFromSnapshots();
       if (this.quotes.size === 0 || this.status.source === 'simulated') {
         this.simulateTick(now);
         fresh = true;
@@ -156,6 +158,29 @@ class PriceAggregator {
       } catch (err) {
         console.warn(`[aggregator] listener failed: ${(err as Error).message}`);
       }
+    }
+  }
+
+  private async restoreFromSnapshots(): Promise<void> {
+    try {
+      const last = await snapshotsRepo.latestReal();
+      for (const s of last) {
+        const coin = TRACKED_COINS.find((c) => c.id === s.assetId);
+        if (!coin) continue;
+        this.quotes.set(coin.id, {
+          id: coin.id, symbol: coin.symbol, name: coin.name, image: null,
+          priceUsd: s.priceUsd, change1hPct: null, change24hPct: round(s.change24hPct, 2), change7dPct: null,
+          marketCapUsd: null, volume24hUsd: null, high24h: null, low24h: null,
+          direction: directionOf(s.change24hPct), tickDirection: 'flat', simulated: false,
+        });
+      }
+      if (last.length) {
+        const newest = last.map((s) => s.capturedAt).sort().at(-1)!;
+        Object.assign(this.status, { source: 'coingecko', lastUpdated: newest, stale: true });
+        console.log(`[aggregator] restored ${last.length} last-known real prices from PostgreSQL (stale)`);
+      }
+    } catch (err) {
+      console.warn(`[aggregator] snapshot restore failed: ${(err as Error).message}`);
     }
   }
 
